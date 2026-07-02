@@ -1,18 +1,18 @@
-# claude-skills
+# claude-workflow-plugins
 
-> A curated marketplace of production-grade [Claude Code](https://claude.com/claude-code) skills & plugins by **[cubha](https://github.com/cubha)**.
+> A curated marketplace of production-grade [Claude Code](https://claude.com/claude-code) workflow skills & plugins by **[cubha](https://github.com/cubha)**.
 
-Battle-tested skills extracted from a real Claude Code harness — each generalized to run standalone in any project. Korean-first docs (English coming).
+Battle-tested skills extracted from a real Claude Code harness — each generalized to run standalone in any project. They span the full loop: plan → research → build → test → debug → review. Korean-first docs (English coming).
 
 ## Install
 
 ```bash
 # 1. Register this marketplace (catalog only — installs nothing yet)
-/plugin marketplace add cubha/claude-skills
+/plugin marketplace add cubha/claude-workflow-plugins
 
 # 2. Install any plugin à la carte
-/plugin install scope@claude-skills
-/plugin install debugger@claude-skills
+/plugin install scope@claude-workflow-plugins
+/plugin install debugger@claude-workflow-plugins
 ```
 
 Adding the marketplace does **not** install everything — you pick what you want.
