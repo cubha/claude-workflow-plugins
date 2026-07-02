@@ -1,0 +1,19 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+
+# Node (for skills bundling scripts, if any)
+node_modules/
+*.log
+
+# Claude runtime artifacts
+.playwright-mcp/
+.verify-cache/
+.in_use/
+.orphaned_at
+
+# Local scratch / internal working docs (porting single-source, not for publishing)
+scratch.md
+docs/
+/tmp-*

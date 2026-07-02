@@ -1,0 +1,8 @@
+{
+  "name": "team-dev",
+  "version": "1.0.0",
+  "description": "팀 에이전트 병렬 개발 오케스트레이터. SubTask 목록을 의존성 분석 후 병렬 가능 그룹으로 분류하고, 팀원 에이전트가 git worktree 격리 환경에서 동시 구현한 뒤 통합 검증한다. '/team-dev', '팀 개발', '병렬 구현', '팀으로 개발', 'worktree 병렬 개발', '여러 SubTask 동시에 구현' 등 언급 시 호출한다. SubTask 4개 이상 + 독립성 높은 대규모 구현에 적합하다.",
+  "author": {
+    "name": "cubha"
+  }
+}
