@@ -1,0 +1,8 @@
+{
+  "name": "ship",
+  "version": "1.0.0",
+  "description": "commit → push → PR 생성 → merge → 브랜치 정리까지 한 번에 처리하는 릴리즈 파이프라인. 리포에 develop 브랜치가 있으면 git-flow(feature → develop → main), 없으면 GitHub Flow(feature → main)로 브랜치 전략을 자동 적응한다. 머지 전에 기능 게이트(verify.sh 또는 프로젝트 검증 명령) + 보안 스캔(security-auditor) + DB 마이그레이션 검토(db-schema-reviewer) + 민감파일(.env·credentials) 차단을 묶어 실행한다. '/ship', 'ship', '배포해줘', '커밋하고 머지까지' 등 언급 시 호출. 안티-트리거: 커밋만 원할 때, PR 생성 없이 push만 할 때.",
+  "author": {
+    "name": "cubha"
+  }
+}
