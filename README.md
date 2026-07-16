@@ -48,10 +48,16 @@ Adding the marketplace does **not** install everything — you pick what you wan
 |---|---|
 | **`braintrust`** | In-session adversarial review panel: 3–5 independent fork agents re-examine the session's design/plan/decision through different lenses, then reconcile conflicts into a verdict. Context-inheriting red team. |
 
+### 🚀 Ship & Release
+
+| Plugin | What it does |
+|---|---|
+| **`ship`** | One-shot release pipeline: commit → push → PR → merge → branch cleanup. Auto-adapts branch strategy — git-flow (feature → develop → main) if a `develop` branch exists, else GitHub Flow (feature → main). Runs a pre-merge gate bundle: functional check (`verify.sh` or project test command) + security scan (bundled `security-auditor`) + DB migration review (bundled `db-schema-reviewer`) + sensitive-file (`.env`, credentials) block. |
+
 ## Plugin types
 
 - **skill** — SKILL.md only: `scope`, `braintrust`, `analyze`, `init-design`
-- **skill + bundled agents** — `team-research` (4 researchers), `team-dev` (feature-builder)
+- **skill + bundled agents** — `team-research` (4 researchers), `team-dev` (feature-builder), `ship` (security-auditor, db-schema-reviewer)
 - **skill + MCP** — `debugger`, `unit-test`, `design-lint` ship a `.mcp.json` that auto-provisions [Playwright MCP](https://github.com/microsoft/playwright-mcp) (`npx @playwright/mcp@latest`)
 
 ## Requirements
@@ -63,7 +69,7 @@ Adding the marketplace does **not** install everything — you pick what you wan
 ## Repo layout
 
 ```
-.claude-plugin/marketplace.json   # catalog (9 plugins)
+.claude-plugin/marketplace.json   # catalog (10 plugins)
 plugins/<name>/
 ├── .claude-plugin/plugin.json
 ├── skills/<name>/SKILL.md        # + references/, scripts/
