@@ -2,7 +2,7 @@
 
 > A curated marketplace of production-grade [Claude Code](https://claude.com/claude-code) workflow skills & plugins by **[cubha](https://github.com/cubha)**.
 
-Battle-tested skills extracted from a real Claude Code harness — each generalized to run standalone in any project. They span the full loop: plan → research → build → test → debug → review. Korean-first docs (English coming).
+Battle-tested skills extracted from a real Claude Code harness — each generalized to run standalone in any project. They span the full loop: plan → research → build → test → debug → review. Docs and marketplace listings are in English; some skill instructions are currently Korean-first.
 
 ## Install
 
