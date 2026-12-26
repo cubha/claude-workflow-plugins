@@ -1,6 +1,6 @@
 {
   "name": "init-design",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Reverse-extracts a design system from an existing codebase into Ground Truth files (DESIGN-TOKENS.md, UX-BRIEF.md) that downstream UI work can obey.",
   "author": {
     "name": "cubha"

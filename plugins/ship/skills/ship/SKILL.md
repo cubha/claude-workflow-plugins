@@ -48,8 +48,10 @@ $ARGUMENTS에서 아래 항목을 순서대로 추출한다:
 git branch --show-current          # 현재 브랜치
 git status --short                 # 변경사항 여부
 git remote get-url origin          # owner/repo 파싱
-git ls-remote --heads origin develop  # develop 브랜치 존재 여부
+git ls-remote --heads origin       # 원격 브랜치 전체 목록 → develop 존재 여부는 이 출력에서 읽는다
 ```
+
+> ⚠️ **`ls-remote`의 종료 코드로 브랜치 존재를 판정하지 않는다.** 매칭이 없어도 exit 0이다(출력만 비어 있음). `refs/heads/develop` 행이 **출력에 있는지**로 판정한다.
 
 origin 미설정 시 → **즉시 중단**: "git remote add origin <URL> 후 재시도하세요."
 
@@ -132,26 +134,31 @@ git diff --name-only HEAD | grep -E "(\.sql$|migration|schema\.(ts|js|prisma)|dr
 
 feature/* → main 단일 흐름으로 수행한다.
 
-**현재 브랜치가 feature/* 가 아니면(main/master 등에서 바로 ship 시도) 작업용 feature 브랜치를 생성한다:**
+**main/master에서 바로 ship을 시도했으면 작업용 feature 브랜치를 생성한다:**
 
 ```bash
-CUR=$(git branch --show-current)
-# feature/* 이면 그대로 사용. 아니면 커밋 메시지에서 파생한 슬러그로 새 브랜치 생성.
+# main/master가 아닌 브랜치면 이 단계를 건너뛰고 그대로 사용. 아니면 커밋 메시지에서 파생한 슬러그로 새 브랜치 생성.
 #   슬러그 = 커밋 메시지 첫 줄을 kebab-case로 (예: "add login" → feature/add-login)
 #   메시지 자동생성 전이라 파생 불가하면 feature/work 사용
 git checkout -b feature/<슬러그>
 ```
 
+> ⚠️ **오래된 기존 브랜치를 `git checkout`으로 재사용하지 않는다.** 실패하지 않고 작업트리만 조용히 과거로 돌아간다. 같은 이름을 다시 쓰려면 `git fetch origin main` 후 `git log --oneline origin/main..HEAD`가 비어 있을 때만 `git checkout -B <이름> origin/main`으로 다시 세운다. 비어 있지 않으면 `-B`가 커밋을 옮겨 주지 않아 빈 PR이 나간다.
+
 - main/master에서 직접 커밋하지 않기 위한 안전장치다. 절대 protected 브랜치에 직접 push하지 않는다.
-- 이미 feature/* 브랜치면 이 단계를 건너뛴다.
 
 - 변경사항 없으면 중단
 - 민감 파일 체크 → `git add -A` → `git commit -m "{메시지}"` → `git push -u origin {브랜치}`
 - PR 생성: head={feature 브랜치}, base=main
-- PR 머지 (squash 기본)
-- `git checkout main && git pull origin main`
-- `git fetch --prune`
-- `git checkout {feature 브랜치} && git rebase main`
+- PR 머지 (squash 기본) + 브랜치 삭제:
+
+```bash
+gh pr merge {번호} --squash --delete-branch     # 원격과 로컬 브랜치를 함께 지운다
+gh pr view {번호} --json state -q .state        # MERGED가 아니면(머지 대기열 등) 여기서 멈추고 보고
+git checkout main && git pull origin main && git fetch --prune
+```
+
+> **머지된 브랜치를 rebase해서 재사용하지 않는다.** squash는 SHA가 다른 새 커밋을 만들므로, 같은 브랜치에서 `git rebase main`을 하면 이미 들어간 커밋을 다시 얹다 충돌하거나, 통과해도 다음 push가 non-fast-forward로 거부된다. 다음 작업은 새 main에서 새 브랜치로 시작한다.
 
 ---
 
@@ -189,9 +196,14 @@ git push -u origin {feature 브랜치}
 ### 머지 후 동기화
 
 ```bash
-git checkout develop && git pull origin develop
-git checkout {feature 브랜치} && git rebase develop
+gh pr view {번호} --json state -q .state        # MERGED일 때만 아래를 진행
+git push origin --delete {feature 브랜치}        # 서버가 이미 지웠으면 "remote ref does not exist" — 무시
+git checkout develop && git pull origin develop && git fetch --prune
+git checkout -B {feature 브랜치} develop         # 같은 이름으로 계속 작업할 수 있게 새 develop 위에 다시 세운다
+git branch --unset-upstream 2>/dev/null || true
 ```
+
+`git rebase develop`을 쓰지 않는 이유는 Step 2L과 같다. PR에 없는 로컬 커밋이 있으면 `-B`가 버리므로, 머지 뒤 새 커밋을 만들지 않은 상태에서만 실행한다.
 
 ---
 
@@ -223,15 +235,19 @@ git pull origin develop
 
 ```bash
 git checkout main && git pull origin main
-git checkout develop && git rebase main
+git checkout develop && git merge --no-edit main
 git push origin develop    # develop도 main 기준으로 최신화
 ```
+
+> develop은 여러 사람이 쓰는 장수 브랜치라 **rebase하지 않는다.** squash 머지 뒤 rebase하면 push가 거부되고, 강제로 밀면 남의 커밋을 덮을 수 있다. `merge`는 강제 push 없이 통과한다. head가 `develop`이므로 이 PR에는 `--delete-branch`를 붙이지 않는다.
 
 ---
 
 ## Step 3 — 결과 보고
 
 ### GitHub Flow MODE / PIPELINE A 단독
+
+(GitHub Flow는 브랜치를 지우고 `main`에서 끝난다. Pipeline A는 다시 세운 feature 브랜치에서 끝난다.)
 
 ```
 ✅ Ship 완료
@@ -271,5 +287,6 @@ PR #{번호+1}: develop → main (merged)
 
 - merge 실패 시 (충돌 등) 즉시 중단하고 원인 보고. 강제 머지 시도 금지.
 - `--no-verify` 절대 사용 금지
+- **force-push 금지.** push가 거부되면 원격에만 있는 커밋(`git fetch && git log --oneline HEAD..origin/{브랜치}`)을 보고하고 멈춘다
 - 체인 모드에서 Pipeline A 실패 시 Pipeline B 실행하지 않음
 - 체인 모드에서 Pipeline A 완료 후 Pipeline B 실패 시: "feature→develop은 완료. `git checkout develop && /ship --main`으로 재시도하세요." 안내
