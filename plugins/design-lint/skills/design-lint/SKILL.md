@@ -1,7 +1,7 @@
 ---
 name: design-lint
 description: "결정론적(no-LLM) 디자인 안티패턴 린터. 렌더된 HTML/CSS(또는 standalone 프로토타입 HTML, 라이브 URL)를 DESIGN-TOKENS.md Ground Truth 대비 검사해 토큰 위생·색/폰트/스페이싱 일관성·AI-default 클리셰(beige 배경·text gradient·uppercase eyebrow 등)를 pass/fail로 판정한다. LLM 디자인 리뷰는 비재현적이라 게이트로 못 쓰지만 이 스킬은 동일 입력→동일 판정·0토큰이라 CI/파이프라인 게이트로 쓸 수 있다. '/design-lint', '디자인 린트', '디자인 검사', '토큰 위생 검사', 'design-lint', '안티패턴 검사', 'AI-default 검사', '디자인 일관성 검사' 언급 시, 그리고 리팩토링/리디자인 파이프라인이 시각 산출물을 검증할 때 호출한다."
-argument-hint: "[HTML 파일/글롭 또는 URL] [--tokens docs/design/DESIGN-TOKENS.md] [--gate] [--max-colors N]"
+argument-hint: "[HTML 파일/글롭 또는 URL] [--tokens docs/design/DESIGN-TOKENS.md] [--token-source src/app/globals.css] [--gate] [--max-colors N]"
 allowed-tools: Bash, Read, Glob, mcp__playwright__browser_navigate, mcp__playwright__browser_resize, mcp__playwright__browser_evaluate
 ---
 
@@ -33,7 +33,8 @@ RESOLVE INPUT → RUN DETECTORS(script) → REPORT → [GATE VERDICT]
 | 인자 | 기본값 | 설명 |
 |---|---|---|
 | 입력 (첫 비플래그) | `docs/design/prototype/*.html` | 검사할 HTML 글롭, 또는 `http(s)://` URL |
-| `--tokens {경로}` | `docs/design/DESIGN-TOKENS.md` 자동탐색 | 토큰 위생 검사 기준. 없으면 **hygiene 스킵**(false positive 방지) |
+| `--tokens {경로}` | `docs/design/DESIGN-TOKENS.md` 자동탐색 | 토큰 위생 검사 기준(하위호환). 문서 전체를 읽으므로 "위반 예시"로 적은 값까지 허용된다. 없으면 **hygiene 스킵**(false positive 방지) |
+| `--token-source {경로}` | 없음 (반복 지정 가능) | 실제 토큰 CSS의 **커스텀 프로퍼티 선언만** 읽는다. 지정하면 `--tokens` 문서는 쓰지 않는다. **권장** |
 | `--gate` | OFF | error 발견 시 비-제로 종료로 호출 파이프라인을 막는다 |
 | `--max-colors N` 등 | references 참조 | 임계값 오버라이드 |
 
@@ -48,6 +49,7 @@ RESOLVE INPUT → RUN DETECTORS(script) → REPORT → [GATE VERDICT]
    - `--observed` 없이 실행하면 Group A detector는 **skip**(report `observed: skipped`)되고 정규식 detector만 돈다. 라이브URL 경로에서만 대비비/box-model이 활성된다.
 2. 입력이 글롭이면 → Glob으로 파일 목록 확정. 0개면 사용자에게 경로 확인.
 3. `--tokens` 미지정 시 `docs/design/DESIGN-TOKENS.md`를 Glob으로 자동탐색. 있으면 토큰 위생 ON, 없으면 OFF(경고만).
+4. 프로젝트에 토큰 선언 CSS(`globals.css` 등)가 있으면 `--token-source`로 **명시 전달**한다(자동탐색 없음). **검사 대상 자신이 링크한 스타일시트는 주지 않는다** — 자기 자신을 기준으로 삼아 검사가 공허해진다. 상세는 `references/detectors.md` §G.
 
 > **왜 standalone HTML이 1차 입력인가**: framework-neutral standalone HTML(예: 프로토타입 산출물)을 Ground Truth로 삼으면 프레임워크 빌드 없이 즉시 검사 가능하다. 인라인 `<style>` 기반 프로토타입이면 정규식 detector가 바로 돈다.
 
@@ -58,10 +60,10 @@ RESOLVE INPUT → RUN DETECTORS(script) → REPORT → [GATE VERDICT]
 번들 스크립트를 실행한다 (LLM 호출 없음):
 
 ```bash
-node ${SKILL_DIR}/scripts/design-lint.mjs <파일들> [--tokens <경로>] [--md]
+node ${SKILL_DIR}/scripts/design-lint.mjs <파일들> [--token-source <css>] [--tokens <경로>] [--md]
 ```
 
-스크립트는 각 detector를 `(harvest, ctx) => Finding[]` 순수 함수로 돌려 `{id, severity, msg, evidence, file}`를 모은다. **severity=error는 게이트를 막고, warn은 보고만 한다.** 현재 **47개 전부 구현**, 전체 분류는 `references/detectors.md` 참조. 정규식 detector는 standalone HTML에서 바로 돌고, Group A(대비비 D-COLOR-05/06·box-model D-A11Y-02/D-SPACE-03·구조 D-LAYOUT-03/04·런타임 오버플로우 D-LAYOUT-08~11)는 `--observed`(라이브 URL computed-style 수집, Phase 1 참조) 있을 때만 활성·없으면 skip. 색만으로 상태 구분(구 D-A11Y-03)은 DOM 자식 콘텐츠가 필요해 **폐기**했다(재구현 금지 — detectors.md).
+스크립트는 각 detector를 `(harvest, ctx) => Finding[]` 순수 함수로 돌려 `{id, severity, msg, evidence, file}`를 모은다. **severity=error는 게이트를 막고, warn은 보고만 한다.** 현재 **48개 전부 구현**, 전체 분류는 `references/detectors.md` 참조. 정규식 detector는 standalone HTML에서 바로 돌고, Group A(대비비 D-COLOR-05/06·box-model D-A11Y-02/D-SPACE-03·구조 D-LAYOUT-03/04·런타임 오버플로우 D-LAYOUT-08~11·눌린 칸 D-LAYOUT-12)는 `--observed`(라이브 URL computed-style 수집, Phase 1 참조) 있을 때만 활성·없으면 skip. 색만으로 상태 구분(구 D-A11Y-03)은 DOM 자식 콘텐츠가 필요해 **폐기**했다(재구현 금지 — detectors.md).
 
 스크립트 출력(JSON)을 받아 그대로 신뢰한다. **임의로 detector를 추가 판단하지 말 것** — 결정론성이 이 스킬의 전부다. 새 규칙이 필요하면 `detectors.md`에 정의하고 스크립트에 함수로 추가한 뒤 정량 케이스(양성/음성 HTML)로 precision/recall을 검증한다(프롬프트로 때우지 않는다).
 
@@ -74,7 +76,7 @@ node ${SKILL_DIR}/scripts/design-lint.mjs <파일들> [--tokens <경로>] [--md]
 ─────────────────────────────
 검사 파일:   {N}개
 토큰 위생:   {checked|skipped}
-detector:    47종 구현 ({run} 함수 실행)
+detector:    48종 구현 ({run} 함수 실행)
 판정:        error {E} · warn {W}
 ─────────────────────────────
 [error] D-COLOR-02  토큰 외 하드코딩 색 7종 — prototype/02.html

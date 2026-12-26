@@ -66,7 +66,7 @@
     {
       "name": "design-lint",
       "source": "./plugins/design-lint",
-      "description": "Deterministic (no-LLM) design anti-pattern linter with 47 detectors for token hygiene, color/font/spacing consistency, and AI-default clichés (beige backgrounds, text gradients, uppercase eyebrows). Same input always yields the same verdict at zero token cost, so it doubles as a CI gate (--gate).",
+      "description": "Deterministic (no-LLM) design anti-pattern linter with 48 detectors for token hygiene, color/font/spacing consistency, and AI-default clichés (beige backgrounds, text gradients, uppercase eyebrows). Same input always yields the same verdict at zero token cost, so it doubles as a CI gate (--gate).",
       "category": "design",
       "author": {
         "name": "cubha"

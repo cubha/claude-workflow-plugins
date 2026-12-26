@@ -1,4 +1,4 @@
-# design-lint detector 분류표 (47개 구현)
+# design-lint detector 분류표 (48개 구현)
 
 각 detector는 순수 함수 `(css/decls/ctx) => Finding[]`. severity=`error`는 게이트 차단(객관적 계약 위반), `warn`은 보고. 출처 표기: [imp]=impeccable ban list, [a11y]=WCAG, [std]=표준 design-lint, [tok]=토큰 위생.
 
@@ -6,7 +6,7 @@
 | id | severity | 검사 | 구현 |
 |---|---|---|---|
 | D-COLOR-01 | warn | 토큰 외 distinct 하드코딩 색 > N(기본8) | ✅ |
-| D-COLOR-02 | **error** | DESIGN-TOKENS.md에 없는 하드코딩 색 사용 [tok] | ✅ |
+| D-COLOR-02 | **error** | 허용 토큰 집합에 없는 하드코딩 색 사용 [tok] (↓ G. 허용집합 출처) | ✅ |
 | D-COLOR-03 | warn | text gradient(background-clip:text) [imp] | ✅ |
 | D-COLOR-04 | warn | accent 색이 페이지 내 불일치(2개 이상 경쟁 accent) [imp] | ✅ |
 | D-COLOR-05 | **error** | 본문 텍스트 대비 < WCAG AA 4.5:1 [a11y] | ✅ |
@@ -53,7 +53,7 @@
 ## E. TOKEN HYGIENE / MOTION (토큰 위생·모션) — 11
 | id | severity | 검사 | 구현 |
 |---|---|---|---|
-| D-TOKEN-01 | **error** | 하드코딩 px가 spacing 토큰 미참조 [tok] | ✅ |
+| D-TOKEN-01 | **error** | 하드코딩 px가 허용 px 스케일 밖 [tok] (↓ G. 허용집합 출처) | ✅ |
 | D-TOKEN-02 | warn | 정의됐으나 미사용 토큰(dead token) [tok] | ✅ |
 | D-TOKEN-03 | warn | 동일 값 다른 토큰명(중복 토큰) [tok] | ✅ |
 | D-MOTION-01 | warn | transition-duration > 300ms(UI) [emil] | ✅ |
@@ -91,3 +91,28 @@
 > **(폐기) 색만으로 상태 구분 — 구 D-A11Y-03, 재구현 금지**: "색 옆에 텍스트/아이콘이 **병행되는지**"는 DOM 자식 콘텐츠에 있어 CSS 정규식은 물론 computed-style 관측으로도 결정 불가(상태=색인지 vs 장식인지, 동반 단서가 "충분"한지는 의미 판단). 어떤 구현도 고오탐을 내 결정론 게이트의 "오탐 0" 계약을 깨므로 **DEFER가 아니라 폐기**한다(나중에 추가하지 않는다). 회귀 가드: eval은 이 ID가 출력되지 않음을 검증한다.
 > **확장 원칙**: 새 detector는 ①분류표에 정의 ②순수 함수로 구현 ③evals에 양성/음성 케이스 추가 ④precision/recall 확인 후 활성. 이 4단계를 건너뛰고 프롬프트로 "이런 것도 봐줘" 하지 않는다 — 결정론성이 무너진다.
 > **모션(D-MOTION-*)은 emil-design-eng 규칙의 결정론 버전** — emil 스킬을 설치하는 대신 그 규칙을 detector로 흡수하면 모션 게이트가 0토큰·재현적이 된다(연구 DEFER 항목의 대안 경로).
+
+## G. 허용집합(토큰 위생)의 출처 — D-COLOR-02 · D-TOKEN-01 · D-EFFECT-02 공통
+
+무엇을 위반이라 부르는지는 전적으로 허용집합이 정한다. 그래서 리포트의 `tokenSets{colors, px, structured, sources, unreadable?, note?}`로 출처와 크기를 드러낸다. 위에서 먼저 성립한 것 하나만 쓴다:
+
+| # | 소스 | 인자 | 무엇을 읽나 | `structured` |
+|---|---|---|---|---|
+| 1 | 토큰 선언(CSS) | `--token-source <css>` (반복 가능) | `--x: value` **선언의 값만** | `true` |
+| 2 | 문서의 표시 구역 | `--tokens <md>` + `<!-- design-lint:tokens -->` … `<!-- /design-lint:tokens -->` | 구역 안 전체 | `true` |
+| 3 | 문서 통째 (하위호환) | `--tokens <md>` | 문서 전체 − `<!-- design-lint:ignore -->` 구역 − `design-lint-ignore` 줄 | `false` |
+
+**3이 위험한 이유**: 문서에 "알려진 위반" 값을 적으면 그 값까지 허용되어 위반을 놓치고(거짓 음성), 표에서 단위를 빼면(`| --sp-5 | 20 |`) 정상 값이 위반으로 뜬다(거짓 양성).
+
+- 검사 대상 자신이 링크한 스타일시트를 `--token-source`로 주지 않는다 — 자기 자신을 기준으로 삼아 검사가 공허해진다.
+- 읽을 수 없는 `--token-source`는 문서로 폴백하지 않는다. 위생 검사를 스킵하고 `tokenSets.unreadable`에 남긴다.
+- CSS 토큰 소스의 `design-lint-ignore` 줄은 "승인된 예외"이므로 그대로 허용한다.
+- 출처에 따라 severity를 자동으로 낮추지 않는다.
+
+## 추가 — D-LAYOUT-12 (관측 경로)
+
+| id | severity | 검사 | 구현 |
+|---|---|---|---|
+| D-LAYOUT-12 | warn | 내용 폭 < 2글자 · 높이 > 3줄 · 글자 ≥ 3 — 눌린 칸(글자가 세로로 쌓임) | ✅ |
+
+> 스크립트의 `--capture` 계열 detector는 외부 렌더 도구의 출력이 필요하며 이 플러그인에 포함하지 않는다.

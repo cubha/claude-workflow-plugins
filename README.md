@@ -39,7 +39,7 @@ Adding the marketplace does **not** install everything — you pick what you wan
 
 | Plugin | What it does |
 |---|---|
-| **`design-lint`** | Deterministic (no-LLM) design anti-pattern linter — 47 detectors for token hygiene, color/font/spacing consistency, and AI-default clichés (beige bg, text gradients, uppercase eyebrows). Same input → same verdict, 0 tokens → usable as a CI gate (`--gate`). |
+| **`design-lint`** | Deterministic (no-LLM) design anti-pattern linter — 48 detectors for token hygiene, color/font/spacing consistency, and AI-default clichés (beige bg, text gradients, uppercase eyebrows). Same input → same verdict, 0 tokens → usable as a CI gate (`--gate`). |
 | **`init-design`** | Reverse-extracts a design system from an existing codebase into Ground Truth files (`DESIGN-TOKENS.md` · `UX-BRIEF.md`) that downstream UI work can obey. |
 
 ### 🧠 Review
