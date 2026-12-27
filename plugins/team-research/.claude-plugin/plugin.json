@@ -1,6 +1,6 @@
 {
   "name": "team-research",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Pre-project research orchestrator: tech-stack, architecture, competitor, and UX researcher subagents run in parallel (4 bundled agents), cross-validated into one report.",
   "author": {
     "name": "cubha"

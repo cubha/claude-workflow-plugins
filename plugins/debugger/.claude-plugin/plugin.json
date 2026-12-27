@@ -1,6 +1,6 @@
 {
   "name": "debugger",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Log-driven debugging workflow: insert logs, pinpoint the root cause, fix, verify, and clean up. --pw mode auto-reproduces web UI bugs via a bundled Playwright MCP. Supports JS/TS, Python, Java, and Kotlin.",
   "author": {
     "name": "cubha"

@@ -1,6 +1,6 @@
 {
   "name": "scope",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Pre-project decision gate: MoSCoW feature scoping, effort sizing, and tech-stack confirmation (user-approval gated). Produces a SCOPE-*.md that your scaffolding workflow consumes. Fills the gap between \"requirements\" and \"create the project\".",
   "author": {
     "name": "cubha"

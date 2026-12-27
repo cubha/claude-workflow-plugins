@@ -1,7 +1,11 @@
 ---
 name: team-dev
-description: "팀 에이전트 병렬 개발 오케스트레이터. SubTask 목록을 의존성 분석 후 병렬 가능 그룹으로 분류하고, 팀원 에이전트가 git worktree 격리 환경에서 동시 구현한다. '/team-dev', '팀 개발', '병렬 구현', '팀으로 개발' 등 언급 시 호출"
+description: "팀 에이전트 병렬 개발 오케스트레이터. SubTask 목록을 의존성 분석 후 병렬 가능 그룹으로 분류하고, 팀원 에이전트가 git worktree 격리 환경에서 동시 구현한다. '/team-dev', '팀 개발', '병렬 구현', '팀으로 개발' 등 언급 시 호출 Use when four or more independent subtasks can be built in parallel."
 argument-hint: "[Task 목록 또는 기능명] [--auto] [--dry-run]"
+license: MIT
+metadata:
+  author: cubha
+  version: "1.1.0"
 ---
 
 
@@ -19,7 +23,7 @@ ANALYZE → [ DISPATCH → BUILD → VERIFY → INTEGRATE ] × 그룹 → COMPLE
 
 - **Git 저장소 필수** — worktree 격리를 위해 `git init`이 완료된 상태여야 한다
 - **SubTask 목록 필수** — SubTask 목록을 입력으로 받는다 ($ARGUMENTS에 있거나, 자연어 기능 설명에서 분리 가능해야 한다). 없으면 AskUserQuestion으로 요청한다
-- **프로젝트 규칙 문서(선택)** — CLAUDE.md 등 프로젝트 규칙 파일이 있으면 팀원 프롬프트의 컨텍스트로 주입한다
+- **프로젝트 규칙 문서(선택)** — CLAUDE.md 등 프로젝트 규칙 파일이 있으면 검토해 기술 스택·구조·코드 규칙 요약만 팀원에게 전달한다
 - **검증 스크립트(선택)** — `verify.sh`·`npm test`·`npm run build` 등 프로젝트 검증 수단이 있으면 각 SubTask 완료 후 및 통합 시 실행한다 (없으면 정적 검증 단계를 생략한다)
 
 ---
@@ -84,7 +88,7 @@ SubTask 수집 → 컨텍스트 수집 → UI/UX 설계 → 의존성 분석 →
 ## Phase 4: VERIFY — 통합 검증
 
 worktree 코드 통합 → 통합 검증 → 그룹 완료 보고.
-상세 절차(merge 충돌 해결, 2단계 검증)는 [phase-verify.md](phase-verify.md) 참조.
+팀원 결과는 통합 브랜치에만 합치고, 원래 브랜치 반영은 마지막에 승인받는다. 상세 절차(merge 충돌 해결, 2단계 검증)는 [phase-verify.md](phase-verify.md) 참조.
 
 ---
 
@@ -112,7 +116,7 @@ worktree 코드 통합 → 통합 검증 → 그룹 완료 보고.
 
 ## Phase 6: COMPLETE — 최종 보고
 
-모든 그룹 완료 시:
+모든 그룹 완료 시 [phase-verify.md](phase-verify.md) 4-4에 따라 승인받아 원래 브랜치에 반영한 뒤 보고한다:
 
 ```
 🎉 팀 개발 완료
@@ -151,7 +155,7 @@ SubTask 4개 이상 + 의존성 높음 → 순차 구현 (더 안전)
 
 | 인자 | 설명 |
 |---|---|
-| `--auto` | 그룹 간 자동 진행 (FAIL 시 자동 해제) |
+| `--auto` | 그룹 간 자동 진행 (FAIL 시 자동 해제). 시작 승인과 원래 브랜치 반영 승인은 생략하지 않는다 |
 | `--dry-run` | 의존성 분석 + 그룹 분류만 수행, 실제 구현 안 함 |
 | `--tdd` / `--no-tdd` | TDD RED 게이트 발동 / 완전 끔 (Phase 0 참조) |
 

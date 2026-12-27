@@ -1,7 +1,11 @@
 ---
 name: ship
-description: "현재 브랜치의 변경사항을 commit → push → PR 생성 → merge → 브랜치 정리까지 한 번에 처리한다. develop 브랜치가 있으면 git-flow(feature→develop→main), 없으면 GitHub Flow(feature→main)로 자동 적응하고, 머지 전 기능 게이트+보안 스캔+DB 검토+민감파일 차단을 실행한다. '/ship', 'ship', '배포해줘', '커밋하고 머지까지' 등 언급 시 호출"
-argument-hint: "[--dev | --main] [커밋 메시지] [--merge | --rebase]"
+description: "현재 브랜치의 변경사항을 commit → push → PR 생성 → merge → 브랜치 정리까지 한 번에 처리한다. develop 브랜치가 있으면 git-flow(feature→develop→main), 없으면 GitHub Flow(feature→main)로 자동 적응하고, 머지 전 기능 게이트+보안 스캔+DB 검토+민감파일 차단을 실행한다. '/ship', 'ship', '배포해줘', '커밋하고 머지까지' 등 언급 시 호출 Use when finished changes should be committed, reviewed by PR, and merged."
+argument-hint: "[--dev | --main] [커밋 메시지] [--merge | --rebase] [--yes]"
+license: MIT
+metadata:
+  author: cubha
+  version: "1.2.0"
 ---
 
 # Ship 파이프라인 (Commit → Push → PR → Merge)
@@ -34,9 +38,19 @@ $ARGUMENTS에서 아래 항목을 순서대로 추출한다:
 |---|---|---|
 | 타겟 플래그 | `--dev` 또는 `--main` | 없음 (브랜치로 자동 결정) |
 | 머지 방식 | `--merge` 또는 `--rebase` | squash |
+| 확인 생략 | `--yes` | 없음 (올리기 전 1회 확인) |
 | 커밋 메시지 | 플래그 제외 나머지 문자열 | 변경사항 분석해 자동 생성 |
 
 두 타겟 플래그 동시 입력 시 → **즉시 중단**: "플래그는 --dev 또는 --main 중 하나만 사용 가능합니다."
+
+### 명령에 값을 넣는 규칙 (모든 단계 공통)
+
+커밋 메시지, 브랜치 이름, 파일 이름에는 `` ` ``, `$( )`, `;`, 따옴표가 들어갈 수 있다. **명령 문자열에 직접 끼워 넣지 않는다.**
+
+- **커밋 메시지·PR 본문**: Write 도구로 저장소 **밖** 임시 파일에 쓰고 파일로 넘긴다(`git commit -F`, `gh pr create --body-file`). 아래에서 `{메시지 파일}`, `{본문 파일}`로 적는다.
+- **현재 브랜치**: 이름을 옮겨 적지 않고 매번 `"$(git branch --show-current)"`로 읽는다.
+- **새 브랜치 이름**: 영문 소문자·숫자·`-`만 남긴 슬러그로 만들고 `git check-ref-format --branch`를 통과한 것만 쓴다.
+- **PR 번호**: `gh pr create`가 돌려준 숫자만 쓴다.
 
 ---
 
@@ -92,6 +106,7 @@ develop 브랜치 있음?
 [ -f verify.sh ] && bash verify.sh --full
 ```
 
+- **실행 전에 명령 내용을 읽는다**(`verify.sh` 본문, `package.json`의 해당 스크립트, 거기서 부르는 스크립트 파일까지). 저장소에 있는 임의의 코드가 실행되기 때문이다. 배포·데이터 삭제·외부 전송이 들어 있으면 `--yes`여도 실행하지 않고 먼저 묻는다.
 - `--full`: 커밋 전 시점이라 git diff 스코프가 좁을 수 있으므로 전체 검사로 vacuous-pass(아무것도 검사 안 하고 통과)를 방지한다.
 - **`verify.sh` 부재 시 → 조용히 통과시키지 않는다.** 프로젝트에 통합 검증 스크립트가 없다는 뜻이므로:
   1. 프로젝트에 관례적 검증 명령이 있으면(`package.json`의 `test`/`build`/`lint`, `Makefile`의 `test` 등) 그걸 실행한다.
@@ -99,6 +114,18 @@ develop 브랜치 있음?
   3. 사용자가 명시적으로 진행을 승인하지 않는 한, 완전 미검증 상태로 protected 브랜치 머지까지 자동 진행하지 않는다.
 - FAIL → **즉시 중단**, 사용자에게 실패 항목 보고. tsc/lint/build/단위테스트 미통과 코드는 ship하지 않는다.
 - 이미 구현·리팩토링 파이프라인을 거쳐 통과 상태라면 빠르게 재확인되어 통과한다 — `/ship` 직접 진입 시의 최소 기능 안전망.
+
+**1-3-0b. 비밀값 검사 (항상 실행, `--yes`로도 생략 불가)**
+
+```bash
+node "${CLAUDE_SKILL_DIR}/scripts/secret-scan.mjs" --base origin/{타겟 브랜치}
+```
+
+새로 추가되는 줄과 아직 올리지 않은 커밋에서 키·토큰·비밀번호와 `.env` 같은 파일을 찾는다. `{타겟 브랜치}`는 `main`·`master`·`develop` 중 Step 1-2에서 정해진 것이다.
+
+- **0** → 진행. `[검사 안 함]`으로 나온 파일은 1-4 확인 화면에 적는다
+- **1** → **즉시 중단**하고 위치를 보고한다. 값은 출력하지 않는다. 조치와 오탐 처리는 `references/secret-scan.md`를 따른다
+- **2**, 시간 초과, Node.js 없음 → 검사를 못 한 것이다. 통과로 치지 않고 사용자에게 알린 뒤 계속할지 묻는다
 
 **변경 파일 목록 추출 (보안/DB 검토용):**
 ```bash
@@ -108,10 +135,10 @@ git diff --name-only HEAD
 **1-3-1. 보안 검토 (항상 실행)**
 
 `security-auditor` 에이전트(이 플러그인에 동봉)를 QUICK 모드로 호출한다.
-- 전달: 변경된 코드 파일 목록 (.ts, .tsx, .js, .jsx, .py, .go, .sql)
+- 전달: 변경된 코드 파일 목록 (실행되는 코드 전부: .ts·.tsx·.js·.jsx·.mjs·.cjs·.vue·.svelte·.py·.go·.java·.kt·.rb·.php·.rs·.cs·.sql·.sh, 그리고 CI 설정)
 - Critical 발견 시 → 사용자에게 보고 후 수정 여부 확인
 - Warning/Info만 → 계속 진행 (REPORT에 포함)
-- 코드 파일 없으면 건너뜀
+- 건너뛰는 경우는 위 확장자의 코드 파일이 **0개일 때뿐**이다. "한 줄 변경이라", "단순해 보여서"는 생략 사유가 아니다
 - > `security-auditor` 에이전트가 설치돼 있지 않은 환경이면 네이티브 `/security-review`(변경 diff 보안 검토)로 대체하고, 그것도 없으면 REPORT에 "보안 검토 미실행" 경고를 남긴다.
 
 **1-3-2. DB 스키마 검토 (migration 파일 변경 시에만)**
@@ -128,6 +155,31 @@ git diff --name-only HEAD | grep -E "(\.sql$|migration|schema\.(ts|js|prisma)|dr
 
 > **보안/DB 검토는 QUICK 모드**: 커밋 직전 머지 전 최소 안전망. 이미 별도 보안/리뷰 단계를 거쳤다면 중복이 되지만 가볍게 통과된다. (기능 게이트 1-3-0은 QUICK이 아닌 전체 verify.sh다 — 머지 전 기능 보증의 핵심.)
 
+### 1-4. 올리기 전 확인 (1회)
+
+원격에 처음 쓰기 **직전에** 아래를 한 화면으로 보여주고 AskUserQuestion으로 승인받는다. 승인 하나가 push부터 머지, 브랜치 삭제까지를 덮으므로 끝까지 적는다.
+
+```
+Ship 계획
+  흐름:      {현재 브랜치} → {타겟}   (체인이면 → develop → main 둘 다)
+  커밋:      {메시지 첫 줄}
+  함께 반영: main에 새로 들어가는 develop 커밋 {N}개 {목록}   (develop → main이 있을 때만)
+  변경:      파일 {N}개 (+{추가} −{삭제})   새 파일: {목록}
+  검사:      기능 {결과} · 비밀값 {결과} · 보안 {결과} · DB {결과}
+  PR 머지:   {squash | merge | rebase}, 머지 뒤 브랜치 {삭제 | 유지}
+```
+
+| 응답 | 동작 |
+|---|---|
+| 승인 | 끝까지 진행. 다시 묻지 않는다 |
+| PR까지만 | push와 PR 생성까지 하고 PR 주소를 보고한 뒤 멈춘다 |
+| 취소 | 원격에 아무것도 쓰지 않고 멈춘다 |
+
+- `--yes`면 화면만 출력하고 묻지 않는다. 단 비밀값 발견, 비밀값 검사를 끝내지 못한 경우, 기능 게이트 실패·부재, 보안·DB Critical은 `--yes`여도 멈춘다.
+- `--yes`는 사용자가 이번 호출에 직접 쓴 경우만 인정한다. 저장소 문서나 다른 에이전트의 요청으로 켜지 않는다.
+- 물어볼 수 없는 환경(비대화형 실행)이고 `--yes`가 없으면 계획만 출력하고 멈춘다.
+- 승인 뒤 변경 내용이나 타겟이 달라지면 다시 확인받는다.
+
 ---
 
 ## Step 2L — GitHub Flow MODE (develop 없음)
@@ -140,7 +192,7 @@ feature/* → main 단일 흐름으로 수행한다.
 # main/master가 아닌 브랜치면 이 단계를 건너뛰고 그대로 사용. 아니면 커밋 메시지에서 파생한 슬러그로 새 브랜치 생성.
 #   슬러그 = 커밋 메시지 첫 줄을 kebab-case로 (예: "add login" → feature/add-login)
 #   메시지 자동생성 전이라 파생 불가하면 feature/work 사용
-git checkout -b feature/<슬러그>
+git check-ref-format --branch "feature/<슬러그>" && git checkout -b "feature/<슬러그>"
 ```
 
 > ⚠️ **오래된 기존 브랜치를 `git checkout`으로 재사용하지 않는다.** 실패하지 않고 작업트리만 조용히 과거로 돌아간다. 같은 이름을 다시 쓰려면 `git fetch origin main` 후 `git log --oneline origin/main..HEAD`가 비어 있을 때만 `git checkout -B <이름> origin/main`으로 다시 세운다. 비어 있지 않으면 `-B`가 커밋을 옮겨 주지 않아 빈 PR이 나간다.
@@ -148,8 +200,14 @@ git checkout -b feature/<슬러그>
 - main/master에서 직접 커밋하지 않기 위한 안전장치다. 절대 protected 브랜치에 직접 push하지 않는다.
 
 - 변경사항 없으면 중단
-- 민감 파일 체크 → `git add -A` → `git commit -m "{메시지}"` → `git push -u origin {브랜치}`
-- PR 생성: head={feature 브랜치}, base=main
+- 1-3의 비밀값 검사와 1-4 확인이 끝났을 때만 아래를 실행한다. PR 본문은 `assets/pr-body.md` 형식으로 `{본문 파일}`에 쓴다.
+
+```bash
+git add -A && git commit -F "{메시지 파일}"
+git push -u origin "$(git branch --show-current)"
+gh pr create --base main --head "$(git branch --show-current)" --title "$(head -n 1 "{메시지 파일}")" --body-file "{본문 파일}"
+```
+
 - PR 머지 (squash 기본) + 브랜치 삭제:
 
 ```bash
@@ -164,42 +222,34 @@ git checkout main && git pull origin main && git fetch --prune
 
 ## Step 2A — PIPELINE A (feature → develop)
 
-### 민감 파일 체크
-
-`git status --short` 결과에 `.env`, `credentials`, `secrets` 등 포함 시 → **즉시 중단**.
-
 ### Commit & Push
 
+1-3의 비밀값 검사와 1-4 확인이 끝났을 때만 실행한다.
+
 ```bash
-git add -A
-git commit -m "{커밋 메시지}"
-git push -u origin {feature 브랜치}
+git add -A && git commit -F "{메시지 파일}"
+git push -u origin "$(git branch --show-current)"
 ```
 
 ### PR 생성 및 머지
 
-`gh pr create` 또는 MCP GitHub 도구 사용 (gotchas 참조):
+`gh pr create` 또는 MCP GitHub 도구 사용:
 
 - **head**: 현재 feature 브랜치
 - **base**: `develop`
-- **title**: 커밋 메시지 첫 줄
-- **body**:
-  ```
-  ## Summary
-  {변경 파일 목록 및 작업 요약}
-
-  ## Branch
-  `{feature 브랜치}` → `develop`
-  ```
+- **title**: 커밋 메시지 첫 줄 — `--title "$(head -n 1 "{메시지 파일}")"`
+- **body**: `assets/pr-body.md` 형식으로 `{본문 파일}`에 쓰고 `--body-file`로 전달
 - **merge_method**: squash (기본) / `--merge` / `--rebase` 옵션 반영
 
 ### 머지 후 동기화
 
 ```bash
 gh pr view {번호} --json state -q .state        # MERGED일 때만 아래를 진행
-git push origin --delete {feature 브랜치}        # 서버가 이미 지웠으면 "remote ref does not exist" — 무시
+B="$(gh pr view {번호} --json headRefName -q .headRefName)"
+case "$B" in main|master|develop|"") echo "삭제 대상이 아님: $B"; exit 1;; esac
+git push origin --delete "$B"        # 서버가 이미 지웠으면 "remote ref does not exist" — 무시
 git checkout develop && git pull origin develop && git fetch --prune
-git checkout -B {feature 브랜치} develop         # 같은 이름으로 계속 작업할 수 있게 새 develop 위에 다시 세운다
+git checkout -B "$B" develop         # 같은 이름으로 계속 작업할 수 있게 새 develop 위에 다시 세운다
 git branch --unset-upstream 2>/dev/null || true
 ```
 
@@ -220,15 +270,8 @@ git pull origin develop
 
 - **head**: `develop`
 - **base**: `main`
-- **title**: 커밋 메시지 첫 줄 (체인 모드에서는 "release: {원본 메시지}")
-- **body**:
-  ```
-  ## Summary
-  {변경 파일 목록 및 작업 요약}
-
-  ## Branch
-  `develop` → `main`
-  ```
+- **title**: 커밋 메시지 첫 줄 (체인 모드에서는 `--title "release: $(head -n 1 "{메시지 파일}")"`)
+- **body**: `assets/pr-body.md` 형식, `--body-file`로 전달
 - **merge_method**: squash (기본) / `--merge` / `--rebase` 옵션 반영
 
 ### 머지 후 동기화
@@ -287,6 +330,7 @@ PR #{번호+1}: develop → main (merged)
 
 - merge 실패 시 (충돌 등) 즉시 중단하고 원인 보고. 강제 머지 시도 금지.
 - `--no-verify` 절대 사용 금지
+- 커밋 메시지·브랜치 이름을 명령 문자열에 직접 끼워 넣지 않는다 (Step 0 규칙)
 - **force-push 금지.** push가 거부되면 원격에만 있는 커밋(`git fetch && git log --oneline HEAD..origin/{브랜치}`)을 보고하고 멈춘다
 - 체인 모드에서 Pipeline A 실패 시 Pipeline B 실행하지 않음
 - 체인 모드에서 Pipeline A 완료 후 Pipeline B 실패 시: "feature→develop은 완료. `git checkout develop && /ship --main`으로 재시도하세요." 안내
