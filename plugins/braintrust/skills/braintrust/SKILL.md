@@ -7,6 +7,10 @@ description: >
   "fork 패널", "최종검토 돌려줘" 등을 언급하거나, 중대한 설계/계획/결정을 굳히기 직전 교차검증이
   필요할 때 반드시 사용한다. 단일 독립 검토·코드 diff 리뷰(/code-review)와는 역할이 다르며
   그쪽이 맞으면 위임한다(아래 "언제 쓰나/안 쓰나").
+license: MIT
+metadata:
+  author: cubha
+  version: "1.2.0"
 ---
 
 # Braintrust — 인-세션 적대검토 패널 (집단지성)

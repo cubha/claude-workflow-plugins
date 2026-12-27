@@ -1,6 +1,6 @@
 {
   "name": "unit-test",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Scenario-based functional test orchestrator: git-diff scoping, storyboard generation, test-case creation, Playwright MCP execution, and a PASS/FAIL/WARN report.",
   "author": {
     "name": "cubha"

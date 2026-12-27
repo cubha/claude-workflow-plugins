@@ -1,6 +1,6 @@
 {
   "name": "braintrust",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "In-session adversarial review panel: 3-5 independent fork agents re-examine the session's design, plan, or decision through different lenses, then reconcile conflicts into a verdict. A context-inheriting red team.",
   "author": {
     "name": "cubha"

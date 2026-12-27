@@ -52,7 +52,7 @@ Adding the marketplace does **not** install everything — you pick what you wan
 
 | Plugin | What it does |
 |---|---|
-| **`ship`** | One-shot release pipeline: commit → push → PR → merge → branch cleanup. Auto-adapts branch strategy — git-flow (feature → develop → main) if a `develop` branch exists, else GitHub Flow (feature → main). Runs a pre-merge gate bundle: functional check (`verify.sh` or project test command) + security scan (bundled `security-auditor`) + DB migration review (bundled `db-schema-reviewer`) + sensitive-file (`.env`, credentials) block. |
+| **`ship`** | One-shot release pipeline: commit → push → PR → merge → branch cleanup. Auto-adapts branch strategy — git-flow (feature → develop → main) if a `develop` branch exists, else GitHub Flow (feature → main). Runs a pre-merge gate bundle: functional check (`verify.sh` or project test command) + security scan (bundled `security-auditor`) + DB migration review (bundled `db-schema-reviewer`) + secret scan of new lines and unpushed commits. Asks once before the first remote write (`--yes` to skip). |
 
 ## Plugin types
 

@@ -1,6 +1,6 @@
 {
   "name": "team-dev",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Parallel development orchestrator: dependency-analyzes SubTasks, groups them, and implements them concurrently in git-worktree isolation (bundled feature-builder agent). Includes an opt-in TDD RED-gate flow.",
   "author": {
     "name": "cubha"
